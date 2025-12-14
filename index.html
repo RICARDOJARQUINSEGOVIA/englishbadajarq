@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"> 
+    <title>Couple's English Arcade</title>
+    <style>
+        /* --- ESTILOS MAESTROS --- */
+        :root {
+            --bg: #121212; --card: #1e1e1e; --text: #fff; 
+            --hub: #4facfe; --acad: #a18cd1; --arena: #ff4b1f; --lab: #00f260;
+            --wrong: #ff4b1f; --correct: #00f260;
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding-bottom: 90px; -webkit-tap-highlight-color: transparent; user-select: none; overflow-x: hidden; }
+        
+        /* UI BASE */
+        .header { padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; background: rgba(30,30,30,0.95); position: sticky; top: 0; z-index: 50; border-bottom: 1px solid #333; backdrop-filter: blur(5px);}
+        .user-badge { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+        .avatar { width: 35px; height: 35px; border-radius: 50%; background: #333; display: flex; align-items: center; justify-content: center; font-size: 18px; border: 2px solid var(--hub); }
+        .dock { position: fixed; bottom: 0; width: 100%; background: #1a1a1a; display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #333; z-index: 100; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+        .dock-btn { background: none; border: none; color: #666; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: bold; width: 25%; }
+        .dock-icon { font-size: 20px; }
+        .dock-btn.active-hub { color: var(--hub); } .dock-btn.active-acad { color: var(--acad); } .dock-btn.active-arena { color: var(--arena); } .dock-btn.active-lab { color: var(--lab); }
+        
+        .view { display: none; padding: 15px; animation: fadeIn 0.3s ease; }
+        .view.active { display: block; }
+        .card { background-color: var(--card); border-radius: 16px; padding: 20px; margin-bottom: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); border-left: 4px solid #444; }
+        h3 { margin-top: 0; font-size: 18px; margin-bottom: 10px; }
+        .btn { width: 100%; padding: 14px; border-radius: 12px; border: none; font-weight: bold; font-size: 16px; cursor: pointer; margin-top: 10px; color: #000; transition: transform 0.1s; }
+        .btn:active { transform: scale(0.96); }
+        .btn-hub { background: var(--hub); color: white; } .btn-acad { background: var(--acad); color: white; } .btn-arena { background: var(--arena); color: white; }
+        input { background: #333; border: none; padding: 15px; border-radius: 10px; color: white; width: 100%; box-sizing: border-box; font-size: 16px; margin-bottom: 10px; outline: none; }
+
+        /* ESTILOS HUB MEJORADO (VERSION 3.0) */
+        .word-card { background: #252525; padding: 15px; margin-bottom: 10px; border-radius: 12px; border-left: 4px solid var(--hub); position: relative; }
+        .word-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+        .btn-delete { background: none; border: none; font-size: 16px; cursor: pointer; opacity: 0.6; transition: opacity 0.2s; padding: 5px; }
+        .btn-delete:hover { opacity: 1; transform: scale(1.1); }
+        .def-list { margin: 8px 0 0 0; padding-left: 15px; color: #aaa; font-size: 12px; border-top: 1px solid #333; padding-top: 5px; }
+        .def-item { margin-bottom: 3px; line-height: 1.3; }
+
+        /* JUEGOS ACADEMIA */
+        .game-container { text-align: center; display: none; height: calc(100vh - 150px); overflow-y: auto;}
+        .menu-container { display: block; }
+        .acad-mode-game .menu-container { display: none !important; }
+        .acad-mode-game .game-container.active-game { display: block !important; }
+
+        /* Flashcards */
+        .flashcard { height: 200px; perspective: 1000px; cursor: pointer; margin-bottom: 20px; }
+        .flashcard-inner { position: relative; width: 100%; height: 100%; text-align: center; transition: transform 0.6s; transform-style: preserve-3d; }
+        .flashcard.flipped .flashcard-inner { transform: rotateY(180deg); }
+        .flashcard-front, .flashcard-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 16px; background: #2a2a2a; border: 2px solid var(--acad); }
+        .flashcard-back { transform: rotateY(180deg); background: var(--acad); color: white; }
+
+        /* Scramble */
+        .scramble-letters { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 20px 0; min-height: 50px; }
+        .letter-tile { background: #333; color: white; padding: 10px 15px; border-radius: 8px; font-weight: bold; font-size: 20px; cursor: pointer; border-bottom: 3px solid #000; }
+        .letter-tile.used { opacity: 0.3; pointer-events: none; }
+        .slot-container { display: flex; gap: 8px; justify-content: center; margin-bottom: 20px; min-height: 40px; border-bottom: 2px solid #333; padding-bottom: 10px; }
+        .slot { width: 30px; border-bottom: 2px solid #666; font-size: 20px; color: var(--acad); font-weight: bold; }
+
+        /* Match */
+        .match-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .match-btn { background: #2a2a2a; padding: 15px; border-radius: 8px; font-size: 14px; cursor: pointer; border: 1px solid #444; transition: all 0.2s; word-break: break-word; }
+        .match-btn.selected { border-color: var(--acad); background: rgba(161, 140, 209, 0.2); }
+        .match-btn.matched { border-color: var(--correct); background: rgba(0, 242, 96, 0.2); opacity: 0.5; pointer-events: none; }
+
+        /* Rain */
+        #rain-area { position: relative; width: 100%; height: 300px; background: #222; border-radius: 12px; overflow: hidden; border-bottom: 4px solid var(--wrong); margin-bottom: 10px; }
+        .rain-drop { position: absolute; top: -30px; padding: 5px 10px; background: var(--acad); color: white; border-radius: 4px; font-size: 12px; font-weight: bold; white-space: nowrap; transition: top 0.1s linear; }
+
+        /* JUEGOS ARENA (Time Attack) */
+        #game-timeattack { display: none; text-align: center; height: 100vh; position: fixed; top: 0; left: 0; width: 100%; background: var(--bg); z-index: 200; padding: 20px; box-sizing: border-box; }
+        .timer-bar { width: 100%; height: 6px; background: #333; margin-bottom: 20px; border-radius: 3px; overflow: hidden; }
+        .timer-fill { height: 100%; background: var(--arena); width: 100%; transition: width 1s linear; }
+        .ta-option { background: #333; padding: 15px; margin: 10px 0; border-radius: 10px; cursor: pointer; border: 2px solid transparent; font-size: 18px; }
+
+        /* UTILS */
+        #loader { position: fixed; inset: 0; background: #121212; z-index: 999; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .spinner { width: 40px; height: 40px; border: 4px solid #333; border-top: 4px solid var(--hub); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; } }
+        
+        /* --- ESTILOS ARENA (GRID) --- */
+        .arena-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .game-card { background: #252525; padding: 15px; border-radius: 12px; text-align: center; cursor: pointer; border: 1px solid #333; transition: all 0.2s; }
+        .game-card:active { transform: scale(0.95); background: #333; }
+        .game-icon { font-size: 32px; margin-bottom: 5px; display: block; }
+        .game-title { font-weight: bold; font-size: 13px; color: #eee; }
+        .game-tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: #444; color: #aaa; margin-top: 5px; display: inline-block; }
+        .game-card.locked { opacity: 0.5; border-style: dashed; }
+
+        /* --- ESTILOS LAB --- */
+        .lab-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--lab); z-index: 300; display: none; flex-direction: column; align-items: center; justify-content: center; color: #000; text-align: center; padding: 20px; box-sizing: border-box; }
+        .hu-word { font-size: 48px; font-weight: 900; line-height: 1.2; margin: 30px 0; text-transform: uppercase; word-break: break-word; }
+        .hu-timer { font-size: 24px; font-weight: bold; border: 3px solid #000; padding: 5px 15px; border-radius: 20px; margin-bottom: 20px; background: rgba(255,255,255,0.3); }
+        .hu-controls { display: flex; gap: 20px; width: 100%; }
+        .hu-btn { flex: 1; padding: 20px; border-radius: 15px; border: 3px solid #000; font-weight: bold; font-size: 18px; cursor: pointer; }
+        .hu-pass { background: #ff6b6b; color: white; }
+        .hu-correct { background: #fff; color: #000; }
+
+        .ai-img-container { width: 100%; aspect-ratio: 1/1; background: #000; border-radius: 12px; overflow: hidden; margin: 20px 0; border: 4px solid #000; position: relative; }
+        .ai-img { width: 100%; height: 100%; object-fit: cover; }
+    </style>
+</head>
+<body>
+
+    <div id="loader"><div class="spinner"></div><p style="margin-top:20px; color:#666">Sincronizando...</p></div>
+
+    <div class="header">
+        <div class="user-badge" onclick="checkUser()">
+            <div class="avatar" id="userAvatar">?</div>
+            <div>
+                <div style="font-weight:bold; font-size:14px" id="userName">Invitado</div>
+                <div style="color: gold; font-size:12px">🪙 <span id="userCoins">0</span></div>
+            </div>
+        </div>
+        <button onclick="syncData(true)" style="background:none; border:1px solid #444; color:#aaa; border-radius:50%; width:32px; height:32px">🔄</button>
+    </div>
+
+    <div id="view-hub" class="view active">
+        <div class="card" style="border-left-color: var(--hub);">
+            <h3>✨ Nueva Palabra</h3>
+            <button id="langToggle" class="btn" style="margin:0 0 10px 0; background:#333; color:#aaa; padding:8px; font-size:12px" onclick="toggleLang()">🇬🇧 Inglés ➡ Español</button>
+            <input type="text" id="wordInput" placeholder="Escribe aquí..." autocomplete="off">
+            <button class="btn btn-hub" onclick="smartAdd()">Guardar en Nube</button>
+            <p id="addStatus" style="font-size:12px; margin-top:10px; color:var(--lab); height:15px"></p>
+        </div>
+        
+        <h4 style="margin-left:10px; color:#666">TU VOCABULARIO</h4>
+        <div id="recentList" style="padding-bottom:20px"></div>
+    </div>
+
+    <div id="view-arena" class="view">
+        <div class="card" style="border-left-color: var(--arena);">
+            <h3>🔥 Muro de Retos</h3>
+            <div id="challenges-list" style="min-height: 40px;">
+                <p style="color:#666; font-size:14px; text-align:center">Cargando retos...</p>
+            </div>
+        </div>
+
+        <h4 style="margin-left:10px; color:#666">SELECCIONA UN JUEGO</h4>
+        
+        <div class="arena-grid">
+            <div class="game-card" onclick="startTimeAttack()" style="border-color: var(--arena)">
+                <span class="game-icon">⏱️</span>
+                <div class="game-title">Time Attack</div>
+                <span class="game-tag" style="background:var(--arena); color:white">¡Listo!</span>
+            </div>
+            <div class="game-card" onclick="sendInvite('Batalla Naval')">
+                <span class="game-icon">🚢</span>
+                <div class="game-title">Batalla Naval</div>
+                <span class="game-tag">Estrategia</span>
+            </div>
+            <div class="game-card" onclick="sendInvite('La Subasta')">
+                <span class="game-icon">💰</span>
+                <div class="game-title">La Subasta</div>
+                <span class="game-tag">Apuestas</span>
+            </div>
+            <div class="game-card" onclick="sendInvite('Ahorcado')">
+                <span class="game-icon">🤠</span>
+                <div class="game-title">Ahorcado</div>
+                <span class="game-tag">Clásico</span>
+            </div>
+            <div class="game-card" onclick="sendInvite('Basta!')">
+                <span class="game-icon">✋</span>
+                <div class="game-title">Basta!</div>
+                <span class="game-tag">Velocidad</span>
+            </div>
+            <div class="game-card" onclick="sendInvite('Conquista')">
+                <span class="game-icon">⚔️</span>
+                <div class="game-title">Conquista</div>
+                <span class="game-tag">Territorio</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-acad" class="view">
+        <div id="acad-menu" class="menu-container">
+            <div class="card" style="border-left-color: var(--acad);">
+                <h3>🃏 Flashcards</h3>
+                <p style="font-size:12px; color:#aaa">Repaso clásico.</p>
+                <button class="btn btn-acad" onclick="launchGame('flashcards')">Estudiar</button>
+            </div>
+            <h4 style="margin-left:10px; color:#666">GIMNASIO MENTAL</h4>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px">
+                <div class="card" style="margin:0; padding:15px; cursor:pointer" onclick="launchGame('scramble')">
+                    <div style="font-size:24px">🧩</div>
+                    <div style="font-weight:bold; font-size:14px; margin-top:5px">Revoltijo</div>
+                </div>
+                <div class="card" style="margin:0; padding:15px; cursor:pointer" onclick="launchGame('match')">
+                    <div style="font-size:24px">⚡</div>
+                    <div style="font-weight:bold; font-size:14px; margin-top:5px">Conexión</div>
+                </div>
+                <div class="card" style="margin:0; padding:15px; cursor:pointer" onclick="launchGame('rain')">
+                    <div style="font-size:24px">🌧️</div>
+                    <div style="font-weight:bold; font-size:14px; margin-top:5px">Lluvia</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="game-flashcards" class="game-container">
+            <div style="display:flex; justify-content:space-between; margin-bottom:15px">
+                <button onclick="exitGame()" style="background:none; border:none; color:#aaa; font-size:16px">⬅ Salir</button>
+                <span id="fc-counter" style="color:#666">0/0</span>
+            </div>
+            <div class="flashcard" onclick="this.classList.toggle('flipped')">
+                <div class="flashcard-inner">
+                    <div class="flashcard-front"><h2 id="fc-front">...</h2></div>
+                    <div class="flashcard-back"><h2 id="fc-back">...</h2></div>
+                </div>
+            </div>
+            <button class="btn btn-acad" onclick="nextCard(1)">Siguiente</button>
+        </div>
+
+        <div id="game-scramble" class="game-container">
+            <div style="display:flex; justify-content:space-between; margin-bottom:20px">
+                <button onclick="exitGame()" style="background:none; border:none; color:#aaa; font-size:16px">⬅ Salir</button>
+                <span>🧩</span>
+            </div>
+            <p style="color:#aaa">Traduce: <b id="sc-hint" style="color:white">...</b></p>
+            <div id="sc-slots" class="slot-container"></div>
+            <div id="sc-letters" class="scramble-letters"></div>
+            <p id="sc-msg" style="height:20px; font-weight:bold"></p>
+            <button id="sc-next-btn" class="btn btn-acad" style="display:none" onclick="initScrambleRound()">Siguiente</button>
+        </div>
+
+        <div id="game-match" class="game-container">
+            <div style="display:flex; justify-content:space-between; margin-bottom:20px">
+                <button onclick="exitGame()" style="background:none; border:none; color:#aaa; font-size:16px">⬅ Salir</button>
+                <span>⚡</span>
+            </div>
+            <div id="mt-grid" class="match-grid"></div>
+        </div>
+
+        <div id="game-rain" class="game-container">
+            <div style="display:flex; justify-content:space-between; margin-bottom:20px">
+                <button onclick="exitGame()" style="background:none; border:none; color:#aaa; font-size:16px">⬅ Salir</button>
+                <span style="color:var(--wrong)">💔 <span id="rain-lives">3</span></span>
+            </div>
+            <div id="rain-area"></div>
+            <input type="text" id="rain-input" placeholder="Escribe rápido..." oninput="checkRainInput(this.value)">
+            <button id="rain-start-btn" class="btn btn-acad" onclick="startRainLogic()">▶ COMENZAR</button>
+        </div>
+    </div>
+
+    <div id="game-timeattack">
+        <div class="timer-bar"><div id="ta-timer-fill" class="timer-fill"></div></div>
+        <div style="display:flex; justify-content:space-between; color:#aaa; margin-bottom:20px">
+            <span id="ta-score">Score: 0</span>
+            <button onclick="exitTimeAttack()" style="background:none; border:none; color:#666">CANCELAR</button>
+        </div>
+        <h1 id="ta-word" style="font-size:40px; margin: 30px 0;">...</h1>
+        <div id="ta-options"></div>
+    </div>
+
+    <div id="view-lab" class="view">
+        <div class="card" style="border-left-color: var(--lab);">
+            <h3>🧪 Laboratorio Social</h3>
+            <p style="color:#aaa; font-size:14px">Juegos para conectar y reír (Cooperativo).</p>
+        </div>
+        <div class="arena-grid">
+            <div class="game-card" onclick="startHeadsUpIntro()" style="border-color: var(--lab)">
+                <span class="game-icon">🗣️</span>
+                <div class="game-title">Heads Up</div>
+                <span class="game-tag" style="background:var(--lab); color:black">Mímica</span>
+            </div>
+            <div class="game-card" onclick="startAIArtistIntro()">
+                <span class="game-icon">🎨</span>
+                <div class="game-title">AI Artist</div>
+                <span class="game-tag" style="background:var(--lab); color:black">Creatividad</span>
+            </div>
+            <div class="game-card" style="opacity:0.5">
+                <span class="game-icon">❤️</span>
+                <div class="game-title">Match!</div>
+                <span class="game-tag">Pronto</span>
+            </div>
+            <div class="game-card" style="opacity:0.5">
+                <span class="game-icon">💣</span>
+                <div class="game-title">La Bomba</div>
+                <span class="game-tag">Pronto</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-headsup" class="lab-overlay">
+        <div class="hu-timer" id="hu-timer">60s</div>
+        <div style="font-size:14px; text-transform:uppercase; letter-spacing:2px;">Describe esta palabra:</div>
+        <div class="hu-word" id="hu-word">READY?</div>
+        <div class="hu-controls">
+            <button class="hu-btn hu-pass" onclick="nextHuWord(0)">PASAR ❌</button>
+            <button class="hu-btn hu-correct" onclick="nextHuWord(1)">¡BIEN! ✅</button>
+        </div>
+        <button onclick="exitHeadsUp()" style="margin-top:30px; background:none; border:none; text-decoration:underline; font-weight:bold; cursor:pointer">Cancelar</button>
+    </div>
+
+    <div id="game-ai" class="lab-overlay" style="background:#a18cd1; color:white">
+        <h3>🎨 AI Artist</h3>
+        <p style="font-size:12px; margin-bottom:15px">Escribe una frase loca en Inglés. La IA la dibujará.</p>
+        <input type="text" id="ai-prompt" placeholder="Ej: A cyberpunk cat eating pizza" style="background:rgba(0,0,0,0.3); color:white; border:1px solid rgba(255,255,255,0.5)">
+        <button class="btn" style="background:#fff; color:#a18cd1" onclick="generateAI()">✨ Generar Arte</button>
+        <div class="ai-img-container">
+            <div id="ai-loader" class="spinner" style="position:absolute; top:40%; left:45%; display:none; border-top-color:white"></div>
+            <img id="ai-result" class="ai-img" style="display:none">
+        </div>
+        <button onclick="document.getElementById('game-ai').style.display='none'" style="background:none; border:none; color:white; text-decoration:underline;">Cerrar</button>
+    </div>
+
+    <nav class="dock">
+        <button class="dock-btn active-hub" onclick="switchTab('hub')"><span class="dock-icon">🏠</span>HUB</button>
+        <button class="dock-btn" onclick="switchTab('acad')"><span class="dock-icon">🎓</span>ACADEMIA</button>
+        <button class="dock-btn" onclick="switchTab('arena')"><span class="dock-icon">⚔️</span>ARENA</button>
+        <button class="dock-btn" onclick="switchTab('lab')"><span class="dock-icon">🤝</span>LAB</button>
+    </nav>
+
+    <script>
+        // 🚨 PEGA TU URL DE SCRIPT AQUÍ 🚨
+        const API_URL = "https://script.google.com/macros/s/AKfycbziGX3MZR55HW59GGrcwqYTmqXxuGmPjhBWLZQUpddgPQeJQNZ8fQs9EiJdpSkZDkKv2g/exec"; 
+
+        let store = { vocab: [], challenges: [], user: localStorage.getItem('arcade_user') || 'Invitado', coins: parseInt(localStorage.getItem('arcade_coins')) || 0, langMode: 'en|es' };
+
+        window.onload = async () => { if(store.user==='Invitado') checkUser(); updateUI(); await syncData(); };
+        function checkUser() { const name = prompt("Nombre:"); if(name) { store.user = name; localStorage.setItem('arcade_user', name); updateUI(); }}
+        function updateUI() { document.getElementById('userName').innerText = store.user; document.getElementById('userAvatar').innerText = store.user.charAt(0).toUpperCase(); document.getElementById('userCoins').innerText = store.coins; }
+        function addCoins(n) { store.coins += n; localStorage.setItem('arcade_coins', store.coins); updateUI(); }
+
+        // --- CORE SYNC ---
+        async function syncData(manual=false) {
+            const loader = document.getElementById('loader');
+            if(!manual && store.vocab.length===0) loader.style.display='flex';
+            try {
+                const res = await fetch(API_URL);
+                const data = await res.json();
+                store.vocab = data.vocabulario || [];
+                store.challenges = data.retos || [];
+                renderHub(); renderArena();
+            } catch(e) { console.log(e); } finally { loader.style.display='none'; }
+        }
+
+        async function smartAdd() {
+            const input = document.getElementById('wordInput').value.trim();
+            if(!input) return;
+            document.getElementById('addStatus').innerText = "Guardando...";
+            
+            try {
+                // Traducir
+                const resTrans = await fetch(`https://api.mymemory.translated.net/get?q=${input}&langpair=${store.langMode}`);
+                const jsonTrans = await resTrans.json();
+                const translated = jsonTrans.responseData.translatedText;
+                
+                let eng = (store.langMode === 'en|es') ? input : translated;
+                let spa = (store.langMode === 'en|es') ? translated : input;
+                let meta = { cat: 'noun', defs: [], phon: '' };
+
+                // Enriquecer
+                try {
+                    const resDict = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${eng.split(" ")[0]}`);
+                    const jsonDict = await resDict.json();
+                    if(Array.isArray(jsonDict)) {
+                        meta.cat = jsonDict[0].meanings[0].partOfSpeech;
+                        // Obtener hasta 4 definiciones
+                        jsonDict[0].meanings.forEach(m => {
+                            m.definitions.forEach(d => {
+                                if(meta.defs.length < 4) meta.defs.push(d.definition);
+                            });
+                        });
+                    }
+                } catch(e){}
+
+                // Guardar
+                const payload = { 
+                    action: "NEW_WORD", english: eng, spanish: spa, category: meta.cat, 
+                    definitions: meta.defs, phonetic: meta.phon, added_by: store.user 
+                };
+
+                await fetch(API_URL, { method: 'POST', mode: 'no-cors', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload) });
+
+                store.vocab.unshift(payload);
+                renderHub();
+                document.getElementById('wordInput').value = "";
+                document.getElementById('addStatus').innerText = "✅ Guardado";
+                addCoins(10); 
+
+            } catch(e) {
+                document.getElementById('addStatus').innerText = "❌ Error red";
+            }
+        }
+
+        // --- RENDER HUB MEJORADO ---
+        function renderHub() {
+            const list = document.getElementById('recentList');
+            list.innerHTML = "";
+            // Mostramos los 10 más recientes
+            store.vocab.slice(0, 10).forEach(w => {
+                let defsHtml = "";
+                if(w.definitions && w.definitions.length > 0) {
+                    defsHtml = '<ul class="def-list">';
+                    // Mostrar hasta 3
+                    w.definitions.slice(0, 3).forEach(d => {
+                        defsHtml += `<li class="def-item">${d}</li>`;
+                    });
+                    defsHtml += '</ul>';
+                }
+
+                const card = document.createElement('div');
+                card.className = 'word-card';
+                card.innerHTML = `
+                    <div class="word-header">
+                        <div>
+                            <span style="font-weight:bold; font-size:16px">${w.english}</span>
+                            <span style="font-size:12px; color:var(--lab); margin-left:5px">${w.spanish}</span>
+                        </div>
+                        <button class="btn-delete" onclick="deleteWord('${w.english}')">🗑️</button>
+                    </div>
+                    ${defsHtml}
+                `;
+                list.appendChild(card);
+            });
+        }
+        
+        async function deleteWord(eng) {
+            if(!confirm(`¿Estás seguro de BORRAR "${eng}"?`)) return;
+            
+            // Actualización optimista (borrar de pantalla)
+            store.vocab = store.vocab.filter(w => w.english !== eng);
+            renderHub();
+            
+            // Llamada al servidor
+            try {
+                await fetch(API_URL, { 
+                    method: 'POST', 
+                    mode: 'no-cors', 
+                    headers: {'Content-Type':'application/json'}, 
+                    body: JSON.stringify({ action: "DELETE_WORD", english: eng }) 
+                });
+                // Resync en background para asegurar
+                setTimeout(() => syncData(true), 1500);
+            } catch(e) { alert("Error al conectar con Drive"); }
+        }
+
+        function toggleLang() { 
+            store.langMode=(store.langMode==='en|es')?'es|en':'en|es'; 
+            document.getElementById('langToggle').innerText=(store.langMode==='en|es')?"🇬🇧 Inglés ➡ Español":"🇲🇽 Español ➡ Inglés";
+        }
+
+        // --- ACADEMY GAMES ---
+        function launchGame(id) {
+            if(store.vocab.length<3) return alert("Agrega 3 palabras");
+            document.getElementById('view-acad').classList.add('acad-mode-game');
+            document.querySelectorAll('.game-container').forEach(e=>e.classList.remove('active-game'));
+            document.getElementById('game-'+id).classList.add('active-game');
+            if(id==='flashcards') startFlashcards();
+            if(id==='scramble') initScrambleRound();
+            if(id==='match') startMatch();
+            if(id==='rain') resetRainGame();
+        }
+        function exitGame() {
+            document.getElementById('view-acad').classList.remove('acad-mode-game');
+            document.querySelectorAll('.game-container').forEach(e=>e.classList.remove('active-game'));
+            stopRainGame();
+        }
+
+        // Flashcards
+        let fcIndex=0;
+        function startFlashcards(){ fcIndex=0; loadFC(); }
+        function loadFC(){ const w=store.vocab[fcIndex]; document.getElementById('fc-front').innerText=w.english; document.getElementById('fc-back').innerText=w.spanish; }
+        function nextCard(d){ fcIndex+=d; if(fcIndex>=store.vocab.length)fcIndex=0; loadFC(); }
+
+        // Scramble
+        let scWord={};
+        function initScrambleRound() {
+            scWord=store.vocab[Math.floor(Math.random()*store.vocab.length)];
+            document.getElementById('sc-hint').innerText=scWord.spanish;
+            document.getElementById('sc-msg').innerText=""; document.getElementById('sc-next-btn').style.display='none';
+            const clean=scWord.english.toUpperCase().replace(/[^A-Z]/g,'');
+            const shuf=clean.split('').sort(()=>0.5-Math.random());
+            const sl=document.getElementById('sc-slots'); sl.innerHTML=""; clean.split('').forEach(()=>sl.innerHTML+=`<div class="slot"></div>`);
+            const lt=document.getElementById('sc-letters'); lt.innerHTML="";
+            shuf.forEach(l=>{
+                const t=document.createElement('div'); t.className='letter-tile'; t.innerText=l;
+                t.onclick=()=>{ const e=Array.from(document.querySelectorAll('.slot')).find(s=>!s.innerText); if(e){e.innerText=l; t.classList.add('used'); checkScramble();}};
+                lt.appendChild(t);
+            });
+        }
+        function checkScramble(){
+            const c=Array.from(document.querySelectorAll('.slot')).map(s=>s.innerText).join("");
+            if(c===scWord.english.toUpperCase().replace(/[^A-Z]/g,'')) {
+                document.getElementById('sc-msg').innerText="✅"; document.getElementById('sc-next-btn').style.display='block'; addCoins(5);
+            }
+        }
+
+        // Match
+        let selBtn=null;
+        function startMatch() {
+            const g=document.getElementById('mt-grid'); g.innerHTML="";
+            const s=store.vocab.sort(()=>0.5-Math.random()).slice(0,4);
+            let d=[]; s.forEach(w=>{ d.push({t:w.english,id:w.english}); d.push({t:w.spanish,id:w.english}); });
+            d.sort(()=>0.5-Math.random()).forEach(i=>{
+                const b=document.createElement('div'); b.className='match-btn'; b.innerText=i.t;
+                b.onclick=()=>{
+                    if(b.classList.contains('matched'))return;
+                    if(!selBtn){selBtn={el:b,id:i.id}; b.classList.add('selected');}
+                    else{
+                        if(selBtn.el===b)return;
+                        if(selBtn.id===i.id){ b.classList.add('matched'); selBtn.el.classList.add('matched'); selBtn=null; addCoins(2);}
+                        else{ b.style.borderColor='red'; selBtn.el.style.borderColor='red'; setTimeout(()=>{b.style.borderColor='#444'; selBtn.el.style.borderColor='#444'; selBtn.el.classList.remove('selected'); selBtn=null;},500);}
+                    }
+                };
+                g.appendChild(b);
+            });
+        }
+
+        // Rain
+        let rainInt=null, rainDrops=[], rainLives=3;
+        function resetRainGame(){ stopRainGame(); document.getElementById('rain-area').innerHTML=""; document.getElementById('rain-start-btn').style.display='block'; document.getElementById('rain-input').style.display='none'; }
+        function startRainLogic(){ document.getElementById('rain-start-btn').style.display='none'; document.getElementById('rain-input').style.display='block'; document.getElementById('rain-input').focus(); rainLives=3; rainDrops=[]; rainInt=setInterval(()=>{ if(Math.random()<0.03)spawnDrop(); moveDrops();},50); }
+        function stopRainGame(){ clearInterval(rainInt); rainDrops=[]; }
+        function spawnDrop(){
+            const w=store.vocab[Math.floor(Math.random()*store.vocab.length)];
+            const el=document.createElement('div'); el.className='rain-drop'; el.innerText=w.english; el.style.left=Math.random()*80+"%"; el.style.top="-30px";
+            document.getElementById('rain-area').appendChild(el); rainDrops.push({el:el,y:-30,ans:w.spanish.toLowerCase()});
+        }
+        function moveDrops(){
+            rainDrops.forEach((d,i)=>{
+                d.y+=0.8; d.el.style.top=d.y+"px";
+                if(d.y>280){ d.el.remove(); rainDrops.splice(i,1); rainLives--; document.getElementById('rain-lives').innerText=rainLives; if(rainLives<=0){alert('Game Over'); resetRainGame();}}
+            });
+        }
+        function checkRainInput(v){
+            const idx=rainDrops.findIndex(d=>d.ans===v.trim().toLowerCase());
+            if(idx!==-1){ rainDrops[idx].el.style.background='lime'; setTimeout(()=>rainDrops[idx].el.remove(),100); rainDrops.splice(idx,1); document.getElementById('rain-input').value=""; addCoins(1);}
+        }
+
+        // --- ARENA GAMES ---
+        function renderArena() {
+            const l=document.getElementById('challenges-list'); 
+            if(store.challenges.length===0){ l.innerHTML="<p style='text-align:center;color:#666'>Sin retos</p>"; return;}
+            l.innerHTML="";
+            store.challenges.slice(0,3).forEach(ch=>{
+                l.innerHTML+=`<div style="border-bottom:1px solid #333; padding:10px"><b>${ch.game}</b><br>👤 ${ch.challenger}: ${ch.score} pts</div>`;
+            });
+        }
+
+        let taTimer, taScore=0;
+        function startTimeAttack(){
+            if(store.vocab.length<4) return alert("Faltan palabras");
+            document.getElementById('game-timeattack').style.display='block';
+            taScore=0; nextTaRound(); let t=60;
+            taTimer=setInterval(()=>{
+                t--; document.getElementById('ta-timer-fill').style.width=(t/60)*100+"%";
+                if(t<=0) finishTimeAttack();
+            },1000);
+        }
+        function nextTaRound(){
+            const w=store.vocab[Math.floor(Math.random()*store.vocab.length)];
+            const isEn=Math.random()>0.5; document.getElementById('ta-word').innerText=isEn?w.english:w.spanish;
+            const ans=isEn?w.spanish:w.english;
+            let ops=[ans]; while(ops.length<4){ const r=store.vocab[Math.floor(Math.random()*store.vocab.length)]; const v=isEn?r.spanish:r.english; if(!ops.includes(v))ops.push(v);}
+            const c=document.getElementById('ta-options'); c.innerHTML="";
+            ops.sort(()=>0.5-Math.random()).forEach(o=>{
+                const b=document.createElement('div'); b.className='ta-option'; b.innerText=o;
+                b.onclick=()=>{ if(o===ans){taScore+=10; b.style.background='var(--correct)'; setTimeout(nextTaRound,200);}else{taScore-=5; b.style.background='var(--wrong)';} document.getElementById('ta-score').innerText="Score: "+taScore; };
+                c.appendChild(b);
+            });
+        }
+        async function finishTimeAttack(){
+            clearInterval(taTimer); document.getElementById('game-timeattack').style.display='none'; alert("Score: "+taScore);
+            if(confirm("¿Enviar Reto?")) {
+                await fetch(API_URL, {method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:"SEND_CHALLENGE", game:"Time Attack", challenger:store.user, score:taScore, payload:""})});
+                syncData(true);
+            }
+        }
+        function exitTimeAttack(){ clearInterval(taTimer); document.getElementById('game-timeattack').style.display='none'; }
+
+        async function sendInvite(gameName) {
+            if(confirm(`¿Quieres enviar una invitación rápida para jugar "${gameName}"?\n(Esto aparecerá en el Muro de Retos de tu pareja)`)) {
+                const payload = { action: "SEND_CHALLENGE", game: gameName, challenger: store.user, score: 0, payload: "INVITE" };
+                try {
+                    await fetch(API_URL, { method: 'POST', mode: 'no-cors', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+                    alert("✅ Invitación enviada."); syncData(true);
+                } catch(e) { alert("Error"); }
+            }
+        }
+
+        // --- LAB LOGIC ---
+
+        // 1. HEADS UP
+        let huTimer, huScore=0, huTimeLeft=60;
+        function startHeadsUpIntro() {
+            if(store.vocab.length < 5) return alert("Necesitas al menos 5 palabras para jugar.");
+            if(confirm("🎮 HEADS UP\n\n1. Pon el celular frente a ti (o a la cámara).\n2. Tu pareja debe describir la palabra en Inglés.\n3. Si adivinas, pulsa VERDE.\n\n¿Listos?")) {
+                startHeadsUp();
+            }
+        }
+
+        function startHeadsUp() {
+            document.getElementById('game-headsup').style.display = 'flex';
+            huScore = 0;
+            huTimeLeft = 60;
+            document.getElementById('hu-timer').innerText = "60s";
+            nextHuWord(0, true); 
+            
+            huTimer = setInterval(() => {
+                huTimeLeft--;
+                document.getElementById('hu-timer').innerText = huTimeLeft + "s";
+                if(huTimeLeft <= 0) finishHeadsUp();
+            }, 1000);
+        }
+
+        function nextHuWord(points, start=false) {
+            if(!start) huScore += points;
+            const w = store.vocab[Math.floor(Math.random() * store.vocab.length)];
+            document.getElementById('hu-word').innerText = w.english;
+        }
+
+        function finishHeadsUp() {
+            clearInterval(huTimer);
+            document.getElementById('game-headsup').style.display = 'none';
+            alert("⏰ ¡TIEMPO!\n\nAciertos: " + huScore);
+            addCoins(huScore * 5); 
+        }
+
+        function exitHeadsUp() {
+            clearInterval(huTimer);
+            document.getElementById('game-headsup').style.display = 'none';
+        }
+
+        // 2. AI ARTIST
+        function startAIArtistIntro() {
+            document.getElementById('game-ai').style.display = 'flex';
+            document.getElementById('ai-result').style.display = 'none';
+            document.getElementById('ai-prompt').value = "";
+        }
+
+        function generateAI() {
+            const prompt = document.getElementById('ai-prompt').value.trim();
+            if(!prompt) return alert("Escribe algo en inglés");
+            
+            document.getElementById('ai-loader').style.display = 'block';
+            document.getElementById('ai-result').style.display = 'none';
+            
+            const encodedPrompt = encodeURIComponent(prompt);
+            const imgUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=500&height=500&nologo=true`;
+            
+            const img = document.getElementById('ai-result');
+            img.src = imgUrl;
+            
+            img.onload = () => {
+                document.getElementById('ai-loader').style.display = 'none';
+                img.style.display = 'block';
+                addCoins(2); 
+            };
+            
+            img.onerror = () => {
+                document.getElementById('ai-loader').style.display = 'none';
+                alert("Error generando imagen. Intenta otra frase.");
+            };
+        }
+
+        // --- NAV ---
+        function switchTab(t) {
+            document.querySelectorAll('.view').forEach(e=>e.classList.remove('active'));
+            document.querySelectorAll('.dock-btn').forEach(e=>e.classList.remove('active-hub','active-acad','active-arena','active-lab'));
+            document.getElementById('view-'+t).classList.add('active');
+            document.querySelector(`.dock-btn[onclick="switchTab('${t}')"]`).classList.add('active-'+t);
+            if(t!=='acad') exitGame();
+        }
+    </script>
+</body>
+</html>
